@@ -1,0 +1,217 @@
+Problem: Startrack returning as a rate when orders are more than 20kg it shouldn't causing incorrect shipping cost
+
+Finding 1: Rate transformer not filtering out StarTrack
+Rate Transformer line 78
+// Check if the recommended option is valid
+const recommendedOption = json.Recommended;
+const isRecommendedValid = recommendedOption && recommendedOption.grams < 20000;
+
+// Filter out StarTrack options for orders over 20kg
+const validOptions = json.OtherOptions ? json.OtherOptions.filter(option => {
+    const weight = option.grams; // Assuming grams is available in each option
+    return !(weight >= 20000 && option.carriername === 'StarTrack');
+}) : [];
+
+shippingOption example:
+{
+  accno: '72984520',
+  carriername: 'STARTRACK EXP',
+  carrzone: 'QC3',
+  co2kg: '24.960',
+  condate: '2/09/2025',
+  datelong: '20250902',
+  estdelivery: '',
+  'estimate\\apportionedcost{1}': '',
+  'estimate\\apportionedperc{1}': '',
+  'estimate\\apportionedprimary{1}': '',
+  fromzone: 'GLD',
+  optionid: 'NTA2OjM4ODowOjMxOg==',
+  primarypricing: '91.69',
+  secondarypricing: '6.17',
+  service: 'PREMIUM',
+  'serviceoption\\option{1}': 'ATL',
+  simpleestdelivery: ''
+}
+
+Cause 1: No grams present in shipping options
+
+Solution: Get grams from elsewhere
+1. Variant metafields -X Only cbm available in metafields
+2. Get from cart line items -X cart not present in shipping option scope
+
+Final Solution:
+1. Moved cart line items into rate transformer scope and calculated the total weight based off that
+2. Used the total weight to exclude Startrack
+3. Added more robust filtering of Startrack shipping options and some extra error handling
+
+
+Problem 2: Connector returning the first of otherOptions rather than the recommendedOption
+
+Example output where direct freight for $385.14 is selected instead of MAINFREIGHT for $273.87
+{
+  Recommended: {
+    accno: '0745576',
+    carriername: 'MAINFREIGHT',
+    carrzone: 'ADELAIDE',
+    co2kg: '793.197',
+    condate: '22/10/2025',
+    datelong: '20251022',
+    estdelivery: '',
+    'estimate\\apportionedcost{1}': '',
+    'estimate\\apportionedperc{1}': '',
+    'estimate\\apportionedprimary{1}': '',
+    'estimate\\apportionedcost{2}': '',
+    'estimate\\apportionedperc{2}': '',
+    'estimate\\apportionedprimary{2}': '',
+    fromzone: 'SOUTHPORT',
+    optionid: 'MTI3OjE0OjA6LTE6MSwy',
+    primarypricing: '273.87',
+    secondarypricing: '248.97',
+    service: 'GENERAL',
+    simpleestdelivery: ''
+  },
+  OtherOptions: [
+    {
+      accno: '40907',
+      carriername: 'DIRECT FRT',
+      carrzone: 'ADEL',
+      co2kg: '793.197',
+      condate: '22/10/2025',
+      datelong: '20251022',
+      estdelivery: '',
+      'estimate\\apportionedcost{1}': '',
+      'estimate\\apportionedperc{1}': '',
+      'estimate\\apportionedprimary{1}': '',
+      'estimate\\apportionedcost{2}': '',
+      'estimate\\apportionedperc{2}': '',
+      'estimate\\apportionedprimary{2}': '',
+      fromzone: 'GOLD',
+      optionid: 'Mjc6MTM6NTotMToxLDI=',
+      primarypricing: '385.14',
+      secondarypricing: '350.13',
+      service: 'EXPRESS',
+      simpleestdelivery: ''
+    },
+    {
+      accno: '40907',
+      carriername: 'DIRECT FRT',
+      carrzone: 'ADEL',
+      co2kg: '793.197',
+      condate: '22/10/2025',
+      datelong: '20251022',
+      estdelivery: '',
+      'estimate\\apportionedcost{1}': '',
+      'estimate\\apportionedperc{1}': '',
+      'estimate\\apportionedprimary{1}': '',
+      'estimate\\apportionedcost{2}': '',
+      'estimate\\apportionedperc{2}': '',
+      'estimate\\apportionedprimary{2}': '',
+      fromzone: 'GOLD',
+      optionid: 'Mjc6MTM6NToxOjEsMg==',
+      primarypricing: '448.67',
+      secondarypricing: '407.88',
+      service: 'EXPRESS',
+      'serviceoption\\charge{1}': '$35.00',
+      'serviceoption\\icon{1}': 'iconbase icon-plus-circle sf-srvopt-fs15',
+      'serviceoption\\option{1}': 'HANDUNLOAD',
+      'serviceoption\\text{1}': 'HANDUNLOAD Required',
+      simpleestdelivery: ''
+    },
+    {
+      accno: '40907',
+      carriername: 'DIRECT FRT',
+      carrzone: 'ADEL',
+      co2kg: '793.197',
+      condate: '22/10/2025',
+      datelong: '20251022',
+      estdelivery: '',
+      'estimate\\apportionedcost{1}': '',
+      'estimate\\apportionedperc{1}': '',
+      'estimate\\apportionedprimary{1}': '',
+      'estimate\\apportionedcost{2}': '',
+      'estimate\\apportionedperc{2}': '',
+      'estimate\\apportionedprimary{2}': '',
+      fromzone: 'GOLD',
+      optionid: 'Mjc6MTM6NTozMjoxLDI=',
+      primarypricing: '466.82',
+      secondarypricing: '424.38',
+      service: 'EXPRESS',
+      'serviceoption\\charge{1}': '$45.00',
+      'serviceoption\\icon{1}': 'iconbase icon-plus-circle sf-srvopt-fs15',
+      'serviceoption\\option{1}': 'TAILLIFT',
+      'serviceoption\\text{1}': 'Tail Lift Required',
+      simpleestdelivery: ''
+    },
+    {
+      accno: '72984520',
+      carriername: 'STARTRACK EXP',
+      carrzone: 'ADL',
+      co2kg: '793.197',
+      condate: '22/10/2025',
+      datelong: '20251022',
+      estdelivery: '',
+      'estimate\\apportionedcost{1}': '',
+      'estimate\\apportionedperc{1}': '',
+      'estimate\\apportionedprimary{1}': '',
+      'estimate\\apportionedcost{2}': '',
+      'estimate\\apportionedperc{2}': '',
+      'estimate\\apportionedprimary{2}': '',
+      fromzone: 'GLD',
+      optionid: 'NTA2OjE6MDotMTozOSwzOA==',
+      primarypricing: '600.96',
+      secondarypricing: '546.33',
+      service: 'EXP',
+      simpleestdelivery: ''
+    },
+    {
+      accno: '72984520',
+      carriername: 'STARTRACK EXP',
+      carrzone: 'ADL',
+      co2kg: '793.197',
+      condate: '22/10/2025',
+      datelong: '20251022',
+      estdelivery: '',
+      'estimate\\apportionedcost{1}': '',
+      'estimate\\apportionedperc{1}': '',
+      'estimate\\apportionedprimary{1}': '',
+      'estimate\\apportionedcost{2}': '',
+      'estimate\\apportionedperc{2}': '',
+      'estimate\\apportionedprimary{2}': '',
+      fromzone: 'GLD',
+      optionid: 'NTA2OjM4ODowOjMxOjM5LDM4',
+      primarypricing: '3,856.95',
+      secondarypricing: '3,506.32',
+      service: 'PREMIUM',
+      'serviceoption\\option{1}': 'ATL',
+      simpleestdelivery: ''
+    },
+    {
+      accno: '72984520',
+      carriername: 'STARTRACK EXP',
+      carrzone: 'ADL',
+      co2kg: '793.197',
+      condate: '22/10/2025',
+      datelong: '20251022',
+      estdelivery: '',
+      'estimate\\apportionedcost{1}': '',
+      'estimate\\apportionedperc{1}': '',
+      'estimate\\apportionedprimary{1}': '',
+      'estimate\\apportionedcost{2}': '',
+      'estimate\\apportionedperc{2}': '',
+      'estimate\\apportionedprimary{2}': '',
+      fromzone: 'GLD',
+      optionid: 'NTA2OjM4ODowOjMxOjM5LDM4',
+      primarypricing: '3,856.95',
+      secondarypricing: '3,506.32',
+      service: 'PREMIUM',
+      'serviceoption\\option{1}': 'ATL',
+      simpleestdelivery: ''
+    }
+
+Cause: The recommendedOption is being invalidated if the total cart weight is more than 20kg instead of just StarTrack being invalidated
+
+Old code:
+totalCartWeight < 20 && !(totalCartWeight >= 20 && isStarTrack(recommendedOption.carriername));
+
+Fixed code:
+!(totalCartWeight >= 20 && isStarTrack(recommendedOption.carriername));
